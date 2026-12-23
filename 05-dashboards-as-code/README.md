@@ -35,15 +35,16 @@ variable misspelled: 4 problems
 ## In a real Grafana
 
 CI starts the synthetic shop, Prometheus 3.17.0 and Grafana 13.4.1 (both checked by SHA-256). It loads the dashboard
-through the API, reads it back, and runs each query through Grafana. The point counts vary slightly with timing:
+through the API, reads it back, and runs each query through Grafana. The point counts depend on
+timing, and an earlier run returned 45, 45, 15, 15 and 16:
 
 ```
 Grafana 13.4.1 stored 'Shop: service health', 4 panels
-  Requests (A)           45 points
-  Errors (A)             45 points
-  Latency (A)            15 points
-  Latency (B)            15 points
-  Jobs waiting (A)       16 points
+  Requests (A)           36 points
+  Errors (A)             36 points
+  Latency (A)            12 points
+  Latency (B)            12 points
+  Jobs waiting (A)       13 points
 ```
 
 Another test loads a dashboard with a renamed metric and a query that does not parse. Grafana stores both without an

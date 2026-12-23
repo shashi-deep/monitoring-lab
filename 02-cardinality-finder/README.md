@@ -51,7 +51,9 @@ scraped. In CI the test replaces all pods once, against a real Prometheus 3.17.0
 ```
 metric                                        in head   active   no longer scraped
 http_request_duration_seconds_bucket             2184     1092   1092
+http_requests_created                             892      446   446
 http_requests_total                               892      446   446
+http_request_duration_seconds_sum                 312      156   156
 ```
 
 A large last column means churn, for example a pod name in a label and frequent deploys. Dropping another label
