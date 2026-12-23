@@ -1,0 +1,18 @@
+# Reference: with one sample per minute, a 1m range holds one sample, so rate() has nothing to
+# compare. The `anchored` modifier also uses the last sample before the range.
+rule_files: []
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'http_errors_total{job="api"}'
+        values: '0+60x30'
+    promql_expr_test:
+      - expr: rate(http_errors_total[1m])
+        eval_time: 20m
+        exp_samples: []
+      - expr: rate(http_errors_total[1m] anchored)
+        eval_time: 20m
+        exp_samples:
+          - labels: '{job="api"}'
+            value: 1

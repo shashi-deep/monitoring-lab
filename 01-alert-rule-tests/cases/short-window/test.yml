@@ -1,0 +1,24 @@
+rule_files: [rules.yml]
+evaluation_interval: 1m
+tests:
+  - name: fires on the fault
+    # One error per second, scraped every minute.
+    interval: 1m
+    input_series:
+      - series: 'http_errors_total{job="api"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ApiErrors
+        exp_alerts:
+          - exp_labels: {severity: page, job: api}
+            exp_annotations: {summary: api is returning errors}
+  - name: quiet when healthy
+    interval: 1m
+    input_series:
+      - series: 'http_errors_total{job="api"}'
+        values: '7x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ApiErrors
+        exp_alerts: []

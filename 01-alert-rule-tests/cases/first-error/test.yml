@@ -1,0 +1,23 @@
+rule_files: [rules.yml]
+evaluation_interval: 1m
+tests:
+  - name: fires on the fault
+    # The client library creates the series on the first failure, so it starts at 1, not 0.
+    input_series:
+      - series: 'payment_failures_total{job="payments", reason="gateway_timeout"}'
+        values: '_x10 1x20'
+    alert_rule_test:
+      - eval_time: 13m
+        alertname: PaymentFailed
+        exp_alerts:
+          - exp_labels: {severity: page, job: payments, reason: gateway_timeout}
+            exp_annotations: {summary: a payment failed}
+  - name: quiet when healthy
+    # Old failures, nothing new.
+    input_series:
+      - series: 'payment_failures_total{job="payments", reason="gateway_timeout"}'
+        values: '5x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: PaymentFailed
+        exp_alerts: []

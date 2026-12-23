@@ -1,0 +1,10 @@
+groups:
+  - name: first-error
+    rules:
+      - alert: PaymentFailed
+        expr: |
+          increase(payment_failures_total[10m]) > 0
+        labels:
+          severity: page
+        annotations:
+          summary: a payment failed

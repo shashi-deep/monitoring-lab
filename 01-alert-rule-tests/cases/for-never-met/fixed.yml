@@ -1,0 +1,11 @@
+groups:
+  - name: for-never-met
+    rules:
+      - alert: WorkerFlapping
+        expr: |
+          avg_over_time(up{job="worker"}[15m]) < 0.9
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: worker is down or flapping

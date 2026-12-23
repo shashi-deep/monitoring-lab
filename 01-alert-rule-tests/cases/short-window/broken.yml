@@ -1,0 +1,11 @@
+groups:
+  - name: short-window
+    rules:
+      - alert: ApiErrors
+        expr: |
+          rate(http_errors_total{job="api"}[1m]) > 0.1
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: api is returning errors

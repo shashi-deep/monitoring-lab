@@ -1,0 +1,29 @@
+rule_files: [rules.yml]
+evaluation_interval: 1m
+tests:
+  - name: fires on the fault
+    # 10% of requests fail. Only the error counter has a `code` label.
+    input_series:
+      - series: 'http_requests_total{job="api"}'
+        values: '0+600x30'
+      - series: 'http_errors_total{job="api", code="500"}'
+        values: '0+40x30'
+      - series: 'http_errors_total{job="api", code="503"}'
+        values: '0+20x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HighErrorRatio
+        exp_alerts:
+          - exp_labels: {severity: page, job: api}
+            exp_annotations: {summary: more than 5% of requests fail}
+  - name: quiet when healthy
+    # 1% of requests fail.
+    input_series:
+      - series: 'http_requests_total{job="api"}'
+        values: '0+600x30'
+      - series: 'http_errors_total{job="api", code="500"}'
+        values: '0+6x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HighErrorRatio
+        exp_alerts: []
