@@ -59,6 +59,7 @@ def test_output_is_the_same_every_time(tmp_path):
         ("sum by (path) (http_requests_total)", "groups by 'path'"),
         ("sum(rate(http_requests_total[5m])", "does not parse"),
         ("rate(http_requests_total)", "does not parse: expected type matrix"),
+        ('{__name__=~"http_.*"}', "without a metric name cannot be checked"),
         ('up{job="$nope"}', "variable $nope is not defined"),
         ("up{job=~'${nope:regex}'}", "variable $nope is not defined"),
         ("histogram_quantile(0.9, sum(http_request_duration_seconds_bucket))", "'le' label"),
@@ -78,6 +79,7 @@ def test_mistakes_are_named(expr, problem, known):
         "sum without (status) (rate(http_requests_total[$__rate_interval]))",
         "histogram_quantile(0.9, sum without (route) (http_request_duration_seconds_bucket))",
         "histogram_quantile(0.9, http_request_duration_seconds_bucket)",
+        "increase(http_requests_total[$__range]) + increase(http_requests_total[${__range}])",
         'job_queue_depth{queue=~"${route}"} > 5 and on (instance) up == 1',
     ],
 )
@@ -89,6 +91,12 @@ def test_variable_must_name_a_real_label(known):
     broken = copy.deepcopy(dashboards.DASHBOARDS[0])
     broken["templating"]["list"][0]["query"]["query"] = "label_values(http_requests_total, path)"
     assert "no http_requests_total series has label 'path'" in check_dashboard(broken, known)[0]
+
+
+def test_an_unsupported_variable_query_is_named(known):
+    broken = copy.deepcopy(dashboards.DASHBOARDS[0])
+    broken["templating"]["list"][0]["query"]["query"] = "metrics(http_.*)"
+    assert "variable $route: only label_values" in check_dashboard(broken, known)[0]
 
 
 @pytest.fixture(scope="module")
@@ -108,7 +116,7 @@ def test_grafana_stores_the_dashboard_and_every_query_returns_data(dashboard, se
         assert server.rows(expr) > 0, where
 
 
-def test_grafana_accepts_a_broken_dashboard_without_complaint(server, known):
+def test_grafana_stores_a_broken_dashboard_without_an_error(server, known):
     """This is why the checks have to happen before the dashboard is loaded."""
     broken = copy.deepcopy(dashboards.DASHBOARDS[0])
     broken["uid"] = "broken"

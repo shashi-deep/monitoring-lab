@@ -1,4 +1,4 @@
-"""Break the dashboard in the ways a renamed metric or a typo would, and check it each time."""
+"""Put mistakes into the dashboard, such as an outdated metric name, and check it each time."""
 
 import copy
 
@@ -8,8 +8,8 @@ from shop_app import Shop
 
 EDITS = [
     ("nothing", "", ""),
-    ("metric renamed in the app", "http_requests_total", "http_server_requests_total"),
-    ("label renamed in the app", "status=~", "code=~"),
+    ("metric the app does not have", "http_requests_total", "http_server_requests_total"),
+    ("label the metric does not have", "status=~", "code=~"),
     ("`le` lost from the sum", "sum by (le)", "sum"),
     ("bracket missing", "[$__rate_interval]))", "[$__rate_interval])"),
     ("variable misspelled", "$route", "$rout"),

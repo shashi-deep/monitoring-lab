@@ -52,7 +52,9 @@ class Grafana:
             "refId": "A",
             "datasource": dashboards.PROMETHEUS,
             # The browser fills in dashboard variables. `.*` is what "All" sends.
-            "expr": VARIABLE.sub(lambda m: m[0] if m[0].startswith("$__") else ".*", expr),
+            "expr": VARIABLE.sub(
+                lambda m: m[0] if m[0].startswith(("$__", "${__")) else ".*", expr
+            ),
             "range": True,
             "intervalMs": 1000,
             "maxDataPoints": 100,

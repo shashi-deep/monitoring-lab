@@ -12,7 +12,9 @@ from prometheus_client.registry import Collector, CollectorRegistry
 
 Catalog = dict[str, set[str]]  # metric name -> its label names
 ADDED_BY_PROMETHEUS = {"job", "instance"}
-DURATIONS = re.compile(r"\$__(rate_interval|interval|range)\b|\$\{__(rate_interval|interval)\}")
+DURATIONS = re.compile(
+    r"\$__(rate_interval|interval|range)\b|\$\{__(rate_interval|interval|range)\}"
+)
 LABEL_VALUES = re.compile(r"label_values\((\w+), (\w+)\)")
 VARIABLE = re.compile(r"\$\{(\w+)(?::\w+)?\}|\$(\w+)")
 
@@ -36,7 +38,13 @@ def check_dashboard(dashboard: dict, known: Catalog) -> list[str]:
     variables = {item["name"] for item in dashboard["templating"]["list"]}
     problems = []
     for item in dashboard["templating"]["list"]:
-        metric, label = LABEL_VALUES.fullmatch(item["query"]["query"]).groups()
+        found = LABEL_VALUES.fullmatch(item["query"]["query"])
+        if not found:
+            problems.append(
+                f"variable ${item['name']}: only label_values(metric, label) is checked"
+            )
+            continue
+        metric, label = found.groups()
         if label not in known.get(metric, ()):
             problems.append(f"variable ${item['name']}: no {metric} series has label {label!r}")
     for where, expr in queries(dashboard):
@@ -71,6 +79,9 @@ def selectors(tree: promql.Expr) -> list[promql.VectorSelector]:
 
 def check_node(node: promql.Expr, known: Catalog) -> Iterator[str]:
     if isinstance(node, promql.VectorSelector):
+        if node.name is None:
+            yield "a selector without a metric name cannot be checked"
+            return
         if node.name not in known:
             yield f"no metric named {node.name}"
             return
