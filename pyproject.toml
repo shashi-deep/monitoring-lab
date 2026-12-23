@@ -1,0 +1,41 @@
+[project]
+name = "monitoring-lab"
+version = "0.1.0"
+description = "Six small, runnable projects on metrics, traces, logs and alerts"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "cryptography>=46",
+    "prometheus-client>=0.23",
+    "promql-parser>=0.6",
+    "pyopenssl>=25.3",
+    "pyyaml>=6",
+]
+
+[dependency-groups]
+dev = [
+    "drain3>=0.9.11",
+    "pytest>=8",
+    "ruff",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+addopts = "-q --import-mode=importlib"
+pythonpath = [
+    "tools",
+    "01-alert-rule-tests",
+    "02-cardinality-finder",
+    "03-tls-expiry-exporter",
+    "04-otel-tail-sampling",
+    "05-dashboards-as-code",
+    "06-log-pattern-miner",
+]
