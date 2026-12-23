@@ -1,7 +1,7 @@
 """A synthetic web shop's /metrics page, before and after a deploy that adds a bad label.
 
 Before: `route` is the template, such as /users/{id}.
-After:  someone puts the raw path in `route`, so every user becomes a new label value.
+After:  `route` is the raw path, so every user becomes a new label value.
 """
 
 from __future__ import annotations

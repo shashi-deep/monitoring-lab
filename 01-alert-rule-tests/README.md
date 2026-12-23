@@ -1,13 +1,13 @@
 # 01 Alert rule tests
 
-Some alert rules can never fire. Prometheus loads them, the linter accepts them, and nobody finds out
-until an outage passes without a page. This project has five such rules. Each one has a `promtool` unit
-test that shows the rule staying silent during the fault, and a corrected rule that fires.
+Unit tests for Prometheus alert rules that load without an error, pass the linter and can never fire. Such a rule
+is usually found only when an outage passes without a page. Each case has a faulty rule, a `promtool` test that
+shows it staying silent during the fault, and a corrected rule that fires.
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/) and Linux. The script downloads Prometheus 3.17.0 and checks
-its SHA-256.
+This needs [uv](https://docs.astral.sh/uv/) and Linux. The script downloads Prometheus 3.17.0 and checks its
+SHA-256.
 
 ```
 tools/fetch.sh prometheus
@@ -31,9 +31,9 @@ short-window     broken  ok           SILENT            quiet
 short-window     fixed   ok           fires             quiet
 ```
 
-The linter passes all five broken rules.
+The linter passes every broken rule.
 
-## The five faults
+## The faults
 
 | Case | Broken | Why it is silent | Fixed |
 | --- | --- | --- | --- |
@@ -45,32 +45,31 @@ The linter passes all five broken rules.
 
 ## How it works
 
-`check.py` copies one rule file and the case's `test.yml` to a temporary folder and runs
-`promtool test rules` on them. The same test runs against both versions of the rule. For the broken
-rule it also checks that promtool reported `got:[]`, meaning no alert at all, so that a typo in the
-test cannot pass for a silent rule. A second scenario checks that the fixed rule stays quiet when
-nothing is wrong.
+`check.py` copies one rule file and the case's `test.yml` to a temporary folder and runs `promtool test rules` on
+them. The same test runs against both versions of the rule. For the broken rule it also checks that promtool
+reported `got:[]`, meaning no alert at all, so that a typo in the test cannot pass for a silent rule. A second
+scenario checks that both rules stay quiet when the service is healthy.
 
 `anchored.yml` tests another fix for the short window. With the
 [`anchored` modifier](https://prometheus.io/docs/prometheus/latest/querying/basics/#extended-range-selectors),
-`rate(x[1m] anchored)` also uses the last sample before the window. In the test it returns the correct
-rate, 1 per second, where the plain `rate(x[1m])` returns nothing.
+`rate(x[1m] anchored)` also uses the last sample before the window. In the test it returns the correct rate, 1 per
+second, where the plain `rate(x[1m])` returns nothing.
 
 ## Limits
 
-- `absent()` only fires when every matching target is gone. If one of three disappears, compare
-  `count(up{job="payments"})` with the number you expect.
-- The `first-error` fix also fires for old failures when a target returns after a long gap in scraping.
-  Creating the counter at 0 when the program starts is better, if you own the code.
-- Unit tests use the series you write down. They cannot tell you that a metric name is wrong in
-  production. [pint](https://github.com/cloudflare/pint) can, because it asks a running Prometheus. It
-  has checks for missing series, short `rate()` windows and mismatched labels.
+- `absent()` only fires when every matching target is gone. To notice one missing target out of three, compare
+  `count(up{job="payments"})` with the expected number.
+- The `first-error` fix also fires for old failures when a target returns after a long gap in scraping. If the
+  application can be changed, creating the counter at 0 when the program starts is better.
+- Unit tests only use the series in the test file. They cannot show that a metric name is wrong in production.
+  [pint](https://github.com/cloudflare/pint) can, because it asks a running Prometheus. It has checks for missing
+  series, short `rate()` windows and mismatched labels.
 
 ## Sources
 
 - [Unit testing for rules](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/)
-- [Prometheus 3 migration guide](https://prometheus.io/docs/prometheus/latest/migration/): why an
-  evenly scraped `[1m]` window now always holds exactly one sample
+- [Prometheus 3 migration guide](https://prometheus.io/docs/prometheus/latest/migration/): why an evenly scraped
+  `[1m]` window now always holds exactly one sample
 - pint checks: [series](https://cloudflare.github.io/pint/checks/promql/series.html),
   [rate](https://cloudflare.github.io/pint/checks/promql/rate.html),
   [vector matching](https://cloudflare.github.io/pint/checks/promql/vector_matching.html)

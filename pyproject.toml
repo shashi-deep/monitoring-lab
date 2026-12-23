@@ -1,7 +1,7 @@
 [project]
 name = "monitoring-lab"
 version = "0.1.0"
-description = "Six small, runnable projects on metrics, traces, logs and alerts"
+description = "Reproductions of hidden monitoring problems in metrics, traces, logs and alerts"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
