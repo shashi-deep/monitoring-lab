@@ -1,4 +1,4 @@
-"""Synthetic logs with a known template for every line. All names and values are invented."""
+"""Synthetic logs with a known template for every line. All names and values are made up."""
 
 from __future__ import annotations
 

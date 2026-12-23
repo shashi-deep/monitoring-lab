@@ -85,6 +85,7 @@ def test_missing_message_is_reported():
         ("from 10.0.0.7:5432", "from <IP>"),
         ("v1.2.3 feedface deadbeef", "v1.2.3 feedface deadbeef"),
         ("2026-01-05T10:00:00Z ERROR lost 3 rows", "lost <NUM> rows"),
+        ("2026-01-05T10:00:00Z GET /cart 200", "GET /cart <NUM>"),  # no level in this format
     ],
 )
 def test_masks(line, masked):
@@ -99,3 +100,13 @@ def test_command_line(tmp_path, capsys):
     assert miner.main(["compare", str(before), str(after)]) == 1
     assert "NEW        0 -> 1      Disk full on /var" in capsys.readouterr().out
     assert miner.main(["templates", str(before)]) == 0
+
+
+def test_an_empty_log_is_an_error_and_not_nothing_new(tmp_path, capsys):
+    full, empty = tmp_path / "full.log", tmp_path / "empty.log"
+    full.write_text("\n".join(lines(synthetic.SHOP, 100, 1)))
+    empty.write_text("\n")
+    with pytest.raises(SystemExit) as stopped:
+        miner.main(["compare", str(full), str(empty)])
+    assert stopped.value.code == 2
+    assert "has no log lines" in capsys.readouterr().err

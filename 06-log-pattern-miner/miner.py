@@ -18,7 +18,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 WILDCARD = "<*>"
-HEADER = re.compile(r"^\d{4}-\d\d-\d\d[T ]\S+\s+(?:[A-Z]+\s+)?")  # timestamp and level
+LEVEL = r"(?:TRACE|DEBUG|INFO|NOTICE|WARN|WARNING|ERROR|CRITICAL|FATAL)"
+HEADER = re.compile(rf"^\d{{4}}-\d\d-\d\d[T ]\S+\s+(?:{LEVEL}\s+)?")
 MASKS = [
     (re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", re.I), "<UUID>"),
     (re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b"), "<IP>"),
@@ -190,7 +191,10 @@ def main(argv: list[str] | None = None) -> int:
         for group, size in sizes.most_common():
             print(f"{size:>7}  {group.template}")
         return 0
-    changes = compare(lines(args.before), lines(args.after), args.threshold)
+    after = lines(args.after)
+    if not any(map(str.strip, after)):  # every message is gone, and no shares can be compared
+        parser.error(f"{args.after} has no log lines")
+    changes = compare(lines(args.before), after, args.threshold)
     print("\n".join(map(describe, changes)) or "nothing new")
     return 1 if changes else 0
 
