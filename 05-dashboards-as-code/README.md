@@ -36,7 +36,8 @@ variable misspelled: 4 problems
 ## In a real Grafana
 
 CI starts the synthetic shop, Prometheus 3.17.0 and Grafana 13.4.1 (both checked by SHA-256). It loads
-the dashboard through the API, reads it back, and runs each query through Grafana:
+the dashboard through the API, reads it back, and runs each query through Grafana. The point counts
+change a little with timing:
 
 ```
 Grafana 13.4.1 stored 'Shop: service health', 4 panels
