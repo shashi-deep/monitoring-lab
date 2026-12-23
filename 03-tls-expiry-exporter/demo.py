@@ -9,7 +9,7 @@ from tls_exporter import Target, describe, make_context, probe
 
 
 def usual_check(port: int, name: str, ca_file: str) -> str:
-    """The short script many people write: connect, verify, read notAfter."""
+    """A common short script: connect, verify, read notAfter."""
     context = ssl.create_default_context(cafile=ca_file)
     try:
         with socket.create_connection(("127.0.0.1", port), 1) as raw:
@@ -17,7 +17,7 @@ def usual_check(port: int, name: str, ca_file: str) -> str:
                 expiry = ssl.cert_time_to_seconds(sock.getpeercert()["notAfter"])
     except ssl.SSLCertVerificationError:
         return "none: rejected"
-    except TimeoutError:
+    except (TimeoutError, ssl.SSLWantReadError):  # Python raises either when time runs out
         return "none: timeout"
     except OSError:
         return "none: failed"

@@ -53,10 +53,13 @@ class Target:
         address, _, name = text.partition("/")
         host, separator, port = address.rpartition(":")
         host = host.strip("[]")
-        if not separator or not host or not port.isdigit():
+        if not separator or not host or not port.isdecimal():
             raise argparse.ArgumentTypeError(f"expected HOST:PORT or HOST:PORT/NAME, got {text!r}")
+        if not 0 < int(port) < 65536:
+            raise argparse.ArgumentTypeError(f"bad port in {text!r}")
         try:
-            (name or host).encode("idna")
+            host.encode("idna")
+            name.encode("idna")
         except UnicodeError as error:
             raise argparse.ArgumentTypeError(f"bad host name in {text!r}: {error}") from error
         return cls(host, int(port), name or host)
@@ -102,11 +105,11 @@ def name_matches(cert: x509.Certificate, name: str) -> bool:
     """RFC 9525: compare with the SAN only; `*` stands for exactly one leftmost label."""
     try:
         san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
-    except x509.ExtensionNotFound:
-        return False
+    except (x509.ExtensionNotFound, x509.DuplicateExtension, ValueError):
+        return False  # a SAN that is missing or cannot be read matches nothing
     if is_ip(name):
         return ipaddress.ip_address(name) in san.get_values_for_type(x509.IPAddress)
-    name = name.lower().rstrip(".")
+    name = name.encode("idna").decode().lower().rstrip(".")  # a SAN holds the ASCII form
     parent = name.partition(".")[2]
     for pattern in san.get_values_for_type(x509.DNSName):
         pattern = pattern.lower()
@@ -159,7 +162,7 @@ def read_certificates(
     def note(_connection, _cert, code: int, _depth: int, ok: int) -> bool:
         if not ok:
             problems.add(PROBLEMS.get(code, "other"))
-        return True  # keep going: an expired certificate is what we came to measure
+        return True  # continue, because the expiry of a bad certificate is still wanted
 
     deadline = time.monotonic() + timeout
     with connect(target, deadline) as sock:
@@ -172,7 +175,7 @@ def read_certificates(
         try:
             handshake(connection, sock, deadline)
         except SSL.Error as error:
-            # A server that wants a client certificate rejects us after it has sent its own.
+            # A server that wants a client certificate sends its own before it rejects the probe.
             if "alert" not in str(error) or not connection.get_peer_cert_chain():
                 raise
         return connection.get_peer_cert_chain(as_cryptography=True) or [], problems

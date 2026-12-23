@@ -5,6 +5,9 @@ import time
 import local_servers
 import pytest
 import tls_exporter
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes
+from cryptography.x509.oid import ExtensionOID
 from prometheus_client import CollectorRegistry, generate_latest
 from prometheus_client.parser import text_string_to_metric_families
 from tls_exporter import Target, TLSCollector, make_context, probe
@@ -118,6 +121,7 @@ def test_one_slow_target_does_not_delay_the_others(servers):
         ("Shop.Test", "shop.test", True),
         ("10.0.0.1", "10.0.0.1", True),
         ("10.0.0.1", "10.0.0.2", False),
+        ("xn--bcher-kva.test", "b\u00fccher.test", True),
     ],
 )
 def test_name_matching(pattern, name, expected):
@@ -125,10 +129,30 @@ def test_name_matching(pattern, name, expected):
     assert tls_exporter.name_matches(cert, name) is expected
 
 
+def test_an_unreadable_san_is_a_mismatch_and_not_a_crash():
+    """An exception here would fail the whole scrape, for every target."""
+    good = local_servers.issue("shop.test")
+    garbage = x509.UnrecognizedExtension(ExtensionOID.SUBJECT_ALTERNATIVE_NAME, b"\x30\x05junk")
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(good.cert.subject)
+        .issuer_name(good.cert.subject)
+        .public_key(good.key.public_key())
+        .serial_number(1)
+        .not_valid_before(good.cert.not_valid_before_utc)
+        .not_valid_after(good.cert.not_valid_after_utc)
+        .add_extension(garbage, critical=False)
+        .sign(good.key, hashes.SHA256())
+    )
+    assert tls_exporter.name_matches(cert, "shop.test") is False
+
+
 def test_target_syntax():
     assert Target.parse("shop.test:443") == Target("shop.test", 443, "shop.test")
     assert Target.parse("[::1]:8443/api.test") == Target("::1", 8443, "api.test")
     assert str(Target.parse("[::1]:8443/api.test")) == "[::1]:8443/api.test"
-    for bad in ("shop.test", "shop.test:https", ":443"):
+    long = "a" * 70 + ".test"
+    bad_targets = ["shop.test", "shop.test:https", ":443", "shop.test:0", "shop.test:99999"]
+    for bad in [*bad_targets, f"{long}:443", f"{long}:443/shop.test", f"shop.test:443/{long}"]:
         with pytest.raises(argparse.ArgumentTypeError):
             Target.parse(bad)
