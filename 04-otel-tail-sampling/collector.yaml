@@ -1,0 +1,50 @@
+# One receiver feeds two pipelines, so both samplers see exactly the same spans.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:4318
+
+processors:
+  tail_sampling:
+    # How long to hold a trace after its first span. Must cover your slowest trace and late exports.
+    decision_wait: ${env:DECISION_WAIT}
+    num_traces: 50000
+    decision_cache:
+      sampled_cache_size: 100000
+      non_sampled_cache_size: 100000
+    # A trace is kept if any one of these says so.
+    policies:
+      - name: errors
+        type: status_code
+        status_code: {status_codes: [ERROR]}
+      - name: slow
+        type: latency
+        latency: {threshold_ms: 1000}
+      - name: some-of-the-rest
+        type: probabilistic
+        probabilistic: {sampling_percentage: 5}
+
+  # Decides from the trace id alone, as a head sampler does. Set to give a similar volume.
+  probabilistic_sampler:
+    sampling_percentage: 10
+
+exporters:
+  file/tail:
+    path: ${env:OUT_DIR}/tail.jsonl
+  file/head:
+    path: ${env:OUT_DIR}/head.jsonl
+
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    traces/tail:
+      receivers: [otlp]
+      processors: [tail_sampling]
+      exporters: [file/tail]
+    traces/head:
+      receivers: [otlp]
+      processors: [probabilistic_sampler]
+      exporters: [file/head]
