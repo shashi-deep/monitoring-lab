@@ -129,6 +129,11 @@ class Prometheus:
         largest = {row["name"]: row["value"] for row in data["seriesCountByMetricName"]}
         return data["headStats"]["numSeries"], largest
 
+    def active_total(self) -> int:
+        """How many series are still being scraped, over all metrics."""
+        result = self.get("query", query='count({__name__=~".+"})')["result"]
+        return int(result[0]["value"][1]) if result else 0
+
     def active(self, metric: str) -> list[Labels]:
         """The series of one metric that are still being scraped."""
         query = f"{{__name__={json.dumps(metric)}}}"
@@ -146,7 +151,8 @@ def scan_prometheus(url: str, top: int) -> list[str]:
         metrics[metric] = server.active(metric)
         active = len(metrics[metric])
         lines.append(f"{metric:<44} {in_head:>8} {active:>8}   {in_head - active}")
-    return [*lines, "", *report({m: s for m, s in metrics.items() if s}, total, top)]
+    scraped = {metric: series for metric, series in metrics.items() if series}
+    return [*lines, "", *report(scraped, server.active_total(), top)]
 
 
 def scan_page(source: str, before: str | None, top: int) -> list[str]:

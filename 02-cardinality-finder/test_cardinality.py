@@ -50,6 +50,22 @@ def test_label_values_with_quotes_commas_and_braces():
     assert cardinality.series_without(series, ("x",)) == 1
 
 
+def test_server_shares_compare_active_series_with_active_series(monkeypatch):
+    """After a rollout, the head also counts the old series. The share must leave them out."""
+
+    def get(_server, path, **params):
+        if path == "status/tsdb":
+            largest = [{"name": "jobs", "value": 6}]
+            return {"headStats": {"numSeries": 8}, "seriesCountByMetricName": largest}
+        if params["query"].startswith("count("):
+            return {"result": [{"value": [0, "4"]}]}
+        return {"result": [{"metric": {"__name__": "jobs", "pod": pod}} for pod in "abc"]}
+
+    monkeypatch.setattr(cardinality.Prometheus, "get", get)
+    lines = cardinality.scan_prometheus("http://prometheus.test", top=5)
+    assert "jobs  3 series, 75% of the total" in lines
+
+
 @pytest.mark.skipif(local_prometheus.MISSING, reason="Prometheus is only available in CI")
 def test_against_a_real_prometheus():
     page = {"text": shop.page(raw_paths=True, users=50)}
