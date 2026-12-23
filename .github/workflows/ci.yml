@@ -1,0 +1,60 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  project:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - folder: 01-alert-rule-tests
+            binaries: prometheus
+            show: check.py
+          - folder: 02-cardinality-finder
+            binaries: prometheus
+            show: demo.py
+          - folder: 03-tls-expiry-exporter
+            show: demo.py
+          - folder: 04-otel-tail-sampling
+            binaries: otelcol
+            show: run.py
+          - folder: 05-dashboards-as-code
+            binaries: prometheus grafana
+            show: grafana.py
+          - folder: 06-log-pattern-miner
+            show: measure.py
+    name: ${{ matrix.folder }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - run: uv run ruff check . && uv run ruff format --check .
+      - name: Download the pinned binaries and check their SHA-256
+        if: matrix.binaries
+        env:
+          BINARIES: ${{ matrix.binaries }}
+        run: for name in $BINARIES; do bash tools/fetch.sh "$name"; done
+      - name: Tests
+        env:
+          FOLDER: ${{ matrix.folder }}
+        run: uv run pytest -rs -s "$FOLDER"
+      - name: Output shown in the README
+        env:
+          SCRIPT: ${{ matrix.folder }}/${{ matrix.show }}
+          PYTHONPATH: tools
+        run: uv run python "$SCRIPT"
